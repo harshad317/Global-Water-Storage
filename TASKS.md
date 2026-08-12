@@ -9,7 +9,7 @@ Status vocabulary: `blocked`, `queued`, `active`, `verify`, `accepted`,
 
 | ID | Priority | Hypothesis or deliverable | Acceptance condition | Budget | Status | Run/evidence |
 |---|---|---|---|---:|---|---|
-| DATA-001 | P0 | The official files can be mapped to a stable schema without guessing. | Hashes, row counts, exact fields, target location, ID uniqueness, train/test geometry, and warnings are in a human-verified data contract. | 20 min | blocked | Needs downloads |
+| DATA-001 | P0 | The official files can be mapped to a stable schema without guessing. | Hashes, row counts, exact fields, target location, ID uniqueness, train/test geometry, and warnings are in a human-verified data contract. | 20 min | verify | `docs/data_contract.md` (regenerated 2026-08-12 via `scripts/inspect_data.py`; 1 REVIEW warning; human sign-off pending) |
 | VAL-001 | P0 | A time-aware split can simulate the hidden test more faithfully than random folds. | Test geometry is measured; a primary strategy is documented, frozen by ID, and chronology tests pass. | 30 min | blocked | DATA-001 |
 | BASE-001 | P0 | Persistence is a strong, reproducible reference forecast. | OOF `prediction = TWS_t` exists for every primary validation row with global and slice RMSE plus provenance. | 10 min | blocked | VAL-001 |
 | BASE-002 | P0 | Learning `Target - TWS_t` with Ridge improves on persistence. | Primary OOF RMSE improves; spatial/extreme slices show no material regression; all tests pass. | 30 min | blocked | BASE-001 |

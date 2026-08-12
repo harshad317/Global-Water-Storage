@@ -1,103 +1,83 @@
 # Data contract
 
-> **STATUS: UNVERIFIED — generated placeholder.** Real-data modeling is blocked
-> until `scripts/inspect_data.py` replaces the measured sections and a human
-> signs the verification block.
+**STATUS: UNVERIFIED — MODELLING GATE CLOSED**
 
-Generated/updated: 2026-08-12 (scaffold only)
+> Generated from the immutable source CSVs. Review all warnings before modelling.
 
-## Inspection command
+## Source files
 
-```bash
-python scripts/inspect_data.py \
-  --config configs/data.yaml \
-  --output docs/data_contract.md
-```
+| File | Rows | Bytes | SHA-256 | Duplicate ID rows |
+|---|---:|---:|---|---:|
+| Train.csv | 2154021 | 289126551 | `97ff1912b35871574a01900c24a792a9a418653e87f01dccc1788c6838d94b1f` | 0 |
+| Test.csv | 280961 | 34365988 | `314da7996fa947b30797d82ea8d0ea34240fe52683ecf102a21c37f00f61c196` | 0 |
+| SampleSubmission.csv | 280961 | 6105524 | `77881bc7257791d583c5a1f496a5639864d490a0237515338fc5305ec943db22` | 0 |
 
-The inspector must read data without modifying `data/raw/` and record all
-warnings rather than coercing an ambiguous schema.
+## Train schema
 
-## File inventory
+| Column | dtype | Missing | Missing % | Infinite | Role |
+|---|---|---:|---:|---:|---|
+| sample_id | `object` | 0 | 0.0000% | 0 | Input/ID |
+| time | `object` | 0 | 0.0000% | 0 | Input/ID |
+| lat | `float64` | 0 | 0.0000% | 0 | Input/ID |
+| lon | `float64` | 0 | 0.0000% | 0 | Input/ID |
+| TWS_t | `float64` | 0 | 0.0000% | 0 | Input/ID |
+| SPEI_01_t | `float64` | 0 | 0.0000% | 0 | Input/ID |
+| SPEI_03_t | `float64` | 0 | 0.0000% | 0 | Input/ID |
+| SPEI_06_t | `float64` | 0 | 0.0000% | 0 | Input/ID |
+| SPEI_12_t | `float64` | 0 | 0.0000% | 0 | Input/ID |
+| SOIL_MOISTURE_t | `float64` | 0 | 0.0000% | 0 | Input/ID |
+| month_sin | `float64` | 0 | 0.0000% | 0 | Input/ID |
+| month_cos | `float64` | 0 | 0.0000% | 0 | Input/ID |
+| target | `float64` | 0 | 0.0000% | 0 | Target (training only) |
 
-| File | Present | Bytes | SHA-256 | Rows | Role |
-|---|---:|---:|---|---:|---|
-| `Train.csv` | Not inspected | — | — | Published: 2,154,021 | Training features and possibly target |
-| `Test.csv` | Not inspected | — | — | Published: 280,961 | Test features |
-| `SampleSubmission.csv` | Not inspected | — | — | — | Submission schema/ID set |
-| `StarterNotebook.ipynb` | Not inspected | — | — | — | Official example |
-| `Trustworthiness_Evaluation.pdf` | Not inspected | — | — | — | Phase-two rubric |
-| Separate label CSV | Unknown | — | — | — | Data page says labels are separate |
+## Test schema
 
-## Expected fields — not yet assertions
+| Column | dtype | Missing | Missing % | Infinite | Role |
+|---|---|---:|---:|---:|---|
+| ID | `object` | 0 | 0.0000% | 0 | Input/ID |
+| time | `object` | 0 | 0.0000% | 0 | Input/ID |
+| lat | `float64` | 0 | 0.0000% | 0 | Input/ID |
+| lon | `float64` | 0 | 0.0000% | 0 | Input/ID |
+| TWS_t | `float64` | 186913 | 66.5263% | 0 | Input/ID |
+| SPEI_01_t | `float64` | 0 | 0.0000% | 0 | Input/ID |
+| SPEI_03_t | `float64` | 0 | 0.0000% | 0 | Input/ID |
+| SPEI_06_t | `float64` | 0 | 0.0000% | 0 | Input/ID |
+| SPEI_12_t | `float64` | 0 | 0.0000% | 0 | Input/ID |
+| SOIL_MOISTURE_t | `float64` | 0 | 0.0000% | 0 | Input/ID |
+| month_sin | `float64` | 0 | 0.0000% | 0 | Input/ID |
+| month_cos | `float64` | 0 | 0.0000% | 0 | Input/ID |
+| TWS_t_masked | `bool` | 0 | 0.0000% | 0 | Input/ID |
 
-| Logical field | Candidate name | Type | Available at prediction time? | Missing % | Leakage risk | Verified |
-|---|---|---|---|---:|---|---:|
-| Record key | `ID` | string | Yes | — | Join/cardinality | No |
-| Date | Parsed from `ID` or column | monthly time | Yes | — | Parsing/order | No |
-| Latitude | Parsed from `ID` or column | numeric | Yes | — | Low | No |
-| Longitude | Parsed from `ID` or column | numeric | Yes | — | Low | No |
-| Current TWS | `TWS_t` | numeric | Yes, per published description | — | Baseline feature | No |
-| SPEI | `SPEI_*` | numeric | Expected at `t`; exact horizons unknown | — | Release-time semantics | No |
-| Soil moisture | `SOIL_MOISTURE_t` | numeric | Yes, per published description | — | Release-time semantics | No |
-| Next-step TWS | `Target` or separate label | numeric | Training only | — | Target; never a feature | No |
+## Sample submission schema
 
-## Required measured checks
+| Column | dtype | Missing | Missing % | Infinite | Role |
+|---|---|---:|---:|---:|---|
+| ID | `object` | 0 | 0.0000% | 0 | Input/ID |
+| Target | `int64` | 0 | 0.0000% | 0 | Target (training only) |
 
-### Schema and integrity
+## Spatiotemporal coverage
 
-- [ ] Exact columns and dtypes for every CSV.
-- [ ] Row counts match or explain published counts.
-- [ ] `ID` is non-null and unique within train, test, labels, and sample.
-- [ ] Target placement/name and join cardinality are unambiguous.
-- [ ] Sample columns are exactly `ID,Target`.
-- [ ] Sample and test ID sets match exactly.
-- [ ] Missing, infinite, constant, and duplicate-feature rates recorded.
-- [ ] Exact duplicate rows and duplicate coordinate/date observations counted.
+| Dataset | First time | Last time | Latitude | Longitude | Unique cells |
+|---|---|---|---|---|---:|
+| Train | 2002-05-01 | 2015-08-01 | -55.5 to 83.5 | -179.5 to 179.5 | 15715 |
+| Test | 2015-09-01 | 2018-12-01 | -55.5 to 83.5 | -179.5 to 179.5 | 15715 |
 
-### Time and geography
+## Modelling gate
 
-- [ ] ID parsing round-trips without collision.
-- [ ] Calendar/date range and cadence recorded.
-- [ ] Latitude/longitude ranges and grid resolution recorded.
-- [ ] Train/test date overlap and later-test dates measured.
-- [ ] Train/test coordinate overlap and unseen coordinates measured.
-- [ ] Counts by date and coarse spatial block recorded.
-- [ ] Prediction horizon and each covariate's time semantics verified against
-      official material.
+- **REVIEW:** Train/test feature columns differ; missing from test=[], extra in test=['TWS_t_masked']
 
-### Distribution
+The target and all target-derived values are training-only. Preprocessing must be fitted inside each fold, and predictions must be joined to the sample submission by ID.
 
-- [ ] Target, `TWS_t`, soil moisture, and every SPEI variable summarized.
-- [ ] Train/test shift reported globally, by month, and by latitude band.
-- [ ] Persistence residual `Target - TWS_t` summarized.
-- [ ] Suspiciously exact target proxies or correlations investigated.
+## Human verification gate
 
-## Geometry summary
+Generation of this file does not verify the data contract. A human must inspect the downloaded files and explicitly record the decision below before modelling.
 
-| Question | Measured answer |
-|---|---|
-| Are test dates strictly later than train dates? | Unknown |
-| Are test coordinates all seen in training? | Unknown |
-| Does test combine future dates and new coordinates? | Unknown |
-| Recommended primary split | Pending measurement |
-| Recommended spatial stress split | Pending measurement |
+- [ ] Confirm the exact target source and one-step-ahead meaning.
+- [ ] Confirm every feature was available at prediction time.
+- [ ] Confirm train/test temporal and spatial geometry.
+- [ ] Resolve every **REVIEW** warning above.
+- [ ] Update `docs/leakage_policy.md` with the verified column contract.
 
-## Warnings requiring human resolution
-
-1. Target file/location ambiguity in the public data description.
-2. Exact SPEI names and horizons are not yet verified.
-3. The primary validation proxy cannot be finalized before geometry inspection.
-
-## Human verification
-
-Do not mark this block complete automatically.
-
-- Reviewer: ____________________
-- Review date: __________________
-- Raw-data hash manifest: ____________________
-- Target mapping confirmed: yes / no
-- Prediction-time semantics confirmed: yes / no
-- Primary split decision recorded as: ____________________
-- Contract status changed to `VERIFIED`: yes / no
-- Notes: ____________________
-
+**Human reviewer:** _not signed_  
+**Review date:** _not signed_  
+**Decision:** UNVERIFIED — MODELLING GATE CLOSED
