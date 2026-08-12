@@ -1,0 +1,33 @@
+version: 1
+
+ensemble:
+  name: oof_nonnegative_blend_v1
+  hypothesis_id: ENS-001
+  members: []  # Add human-approved run IDs after at least two verified runs exist.
+  join_key: ID
+  target_column: Target
+  prediction_column: prediction
+  require_identical_oof_ids: true
+  require_identical_oof_targets: true
+  reject_missing_predictions: true
+
+optimization:
+  objective: rmse
+  method: nonnegative_least_squares
+  nonnegative: true
+  normalize_weights: true
+  weight_sum: 1.0
+  learn_from: oof_only
+  seed: 20260812
+
+acceptance:
+  must_beat_every_member_oof: true
+  freeze_before_public_leaderboard: true
+  require_spatial_stress_review: true
+
+outputs:
+  runs_dir: ../artifacts/runs
+  ensemble_dir: ../artifacts/ensembles
+  registry: ../experiments/registry.csv
+  overwrite_existing_run: false
+

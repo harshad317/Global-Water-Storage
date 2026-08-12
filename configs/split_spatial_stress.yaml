@@ -1,0 +1,29 @@
+version: 1
+
+split:
+  id: spatial_block_10deg_v1
+  strategy: spatial_group
+  status: provisional_until_data_contract_verified
+  n_splits: 5
+  id_column: ID
+  latitude_column: auto
+  longitude_column: auto
+  latitude_block_degrees: 10.0
+  longitude_block_degrees: 10.0
+  shuffle_groups: true
+  random_state: 20260812
+  freeze_assignments: true
+  assignments_path: ../artifacts/splits/spatial_block_10deg_v1.csv
+
+invariants:
+  require_unique_ids: true
+  require_disjoint_train_validation_ids: true
+  require_disjoint_spatial_groups: true
+  require_every_validation_row_once: true
+
+selection:
+  role: stress_test_not_primary_tuning
+  metric: rmse
+  report_by_latitude_band: true
+  report_by_longitude_band: true
+

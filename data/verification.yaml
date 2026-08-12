@@ -1,0 +1,8 @@
+# Human-controlled safety boundary. The inspector never marks this verified.
+# After reviewing docs/data_contract.md and the leakage policy, replace the
+# fields below and record the exact contract SHA-256.
+status: unverified
+reviewer: null
+reviewed_at: null
+contract_sha256: null
+notes: Official competition files have not yet been downloaded or reviewed.

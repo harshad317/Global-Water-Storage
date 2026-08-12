@@ -1,0 +1,43 @@
+version: 1
+
+experiment:
+  name: 000_persistence
+  hypothesis_id: BASE-001
+  hypothesis: TWS_t is a strong operational baseline for TWS at the next step.
+  acceptance: Produce complete, ID-aligned OOF predictions and slice metrics.
+  seed: 20260812
+  deterministic: true
+  max_runtime_minutes: 10
+
+data_config: data.yaml
+split_config: split_primary.yaml
+
+task:
+  formulation: direct
+  target_column: Target
+  reference_column: TWS_t
+  prediction_horizon_steps: 1
+
+features:
+  include: [TWS_t]
+  deterministic_builder: false
+  fit_preprocessing_within_fold: true
+
+model:
+  name: persistence
+  backend: native
+  parameters: {}
+
+evaluation:
+  primary_metric: rmse
+  compare_to_persistence: false
+  slices: [fold, month, latitude_band, spatial_block, target_extreme]
+  save_oof_predictions: true
+  run_spatial_stress: true
+  spatial_split_config: split_spatial_stress.yaml
+
+outputs:
+  runs_dir: ../artifacts/runs
+  registry: ../experiments/registry.csv
+  overwrite_existing_run: false
+

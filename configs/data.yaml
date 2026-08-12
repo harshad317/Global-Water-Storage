@@ -1,0 +1,51 @@
+version: 1
+
+competition:
+  slug: one-step-ahead-of-drought-forecasting-global-water-storage-challenge
+  checked_on: 2026-08-12
+  prediction_horizon_steps: 1
+
+paths:
+  raw_dir: ../data/raw
+  train: ../data/raw/Train.csv
+  test: ../data/raw/Test.csv
+  labels: null  # Resolve during inspection if labels are a separate download.
+  sample_submission: ../data/raw/SampleSubmission.csv
+  starter_notebook: ../data/raw/StarterNotebook.ipynb
+  trustworthiness_document: ../data/raw/Trustworthiness_Evaluation.pdf
+  interim_dir: ../data/interim
+  processed_dir: ../data/processed
+  data_contract: ../docs/data_contract.md
+
+schema:
+  id_column: ID
+  target_column: Target
+  baseline_column: TWS_t
+  soil_moisture_column: SOIL_MOISTURE_t
+  date_candidates: [date, Date, DATE, time, Time, month, Month]
+  latitude_candidates: [latitude, Latitude, LAT, lat]
+  longitude_candidates: [longitude, Longitude, LON, lon, lng]
+  id_pattern: '^(?P<date>[0-9]{6})_(?P<latitude>-?[0-9]+(?:[.][0-9]+)?)_(?P<longitude>-?[0-9]+(?:[.][0-9]+)?)$'
+  spei_prefix: SPEI_
+  expected_submission_columns: [ID, Target]
+
+inspection:
+  hash_algorithm: sha256
+  csv_low_memory: false
+  sample_rows_for_type_inference: 100000
+  expected_train_rows: 2154021
+  expected_test_rows: 280961
+  require_unique_id: true
+  require_finite_target: true
+  require_exact_submission_columns: true
+  fail_on_schema_ambiguity: true
+
+immutability:
+  raw_files_are_read_only: true
+  verify_hash_before_each_run: true
+  allow_overwrite_raw: false
+
+human_gate:
+  require_verified_contract: true
+  verification_file: ../data/verification.yaml
+  accepted_status: verified

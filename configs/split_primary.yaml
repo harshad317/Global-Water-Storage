@@ -1,0 +1,32 @@
+version: 1
+
+split:
+  id: expanding_time_v1
+  strategy: expanding_time
+  status: provisional_until_data_contract_verified
+  n_splits: 5
+  time_column: auto
+  id_column: ID
+  group_columns: []
+  gap_steps: 0
+  validation_steps: auto
+  minimum_train_steps: auto
+  sort_ascending: true
+  freeze_assignments: true
+  assignments_path: ../artifacts/splits/expanding_time_v1.csv
+
+invariants:
+  require_unique_ids: true
+  require_disjoint_train_validation_ids: true
+  require_train_strictly_before_validation: true
+  require_every_validation_row_once: true
+  permit_random_fallback: false
+
+selection:
+  primary_metric: rmse
+  aggregation: pooled_oof
+  compare_on_identical_ids: true
+
+# Human gate: finalize this file only after `docs/data_contract.md` describes
+# whether test dates are later, locations are unseen, or both.
+

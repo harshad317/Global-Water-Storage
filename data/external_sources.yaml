@@ -1,0 +1,63 @@
+version: 1
+default_policy: deny
+human_approval_required: true
+
+competition_constraints:
+  freely_and_operationally_available: true
+  maximum_operational_availability_delay: P1M
+  no_future_grace_or_tws_information: true
+  reproducible_and_fully_documented: true
+  open_source_access_only: true
+
+required_fields:
+  - source_id
+  - status
+  - provider
+  - public_url
+  - variables
+  - version
+  - license
+  - spatial_resolution
+  - temporal_resolution
+  - acquisition_time_semantics
+  - publication_latency
+  - earliest_available_at_prediction_time
+  - retrieval_command
+  - raw_hash_manifest
+  - join_keys
+  - coverage_and_missing_policy
+  - leakage_analysis
+  - experiment_ablation
+  - requested_by
+  - reviewed_by
+  - approved_by
+  - approved_on
+
+# No external data is currently approved. Add a complete mapping like the
+# commented template below and obtain human approval before any use.
+sources: []
+
+# sources:
+#   - source_id: provider_product_variable_version
+#     status: proposed  # proposed | approved | rejected | retired
+#     provider: Example public provider
+#     public_url: https://example.org/product
+#     variables: [example_variable]
+#     version: v1
+#     license: CC-BY-4.0
+#     spatial_resolution: 1 degree
+#     temporal_resolution: monthly
+#     acquisition_time_semantics: Observation month definition
+#     publication_latency: P10D
+#     earliest_available_at_prediction_time: Explain cutoff reconstruction
+#     retrieval_command: python scripts/fetch_example.py --version v1
+#     raw_hash_manifest: data/interim/example/manifest.sha256
+#     join_keys: [date, latitude, longitude]
+#     coverage_and_missing_policy: Left join; preserve missing indicator
+#     leakage_analysis: No GRACE/TWS inputs; fold-safe preprocessing
+#     experiment_ablation: EXT-001
+#     requested_by: name
+#     reviewed_by: independent name
+#     approved_by: human owner
+#     approved_on: YYYY-MM-DD
+

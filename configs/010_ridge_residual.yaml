@@ -1,0 +1,59 @@
+version: 1
+
+experiment:
+  name: 010_ridge_residual
+  hypothesis_id: BASE-002
+  hypothesis: A regularized linear model can predict change from TWS_t better than persistence.
+  acceptance: Improve frozen primary OOF RMSE without material spatial or extreme-event regression.
+  seed: 20260812
+  deterministic: true
+  max_runtime_minutes: 30
+
+data_config: data.yaml
+split_config: split_primary.yaml
+
+task:
+  formulation: residual
+  target_column: Target
+  reference_column: TWS_t
+  residual_definition: Target - TWS_t
+  final_prediction: TWS_t + predicted_residual
+  prediction_horizon_steps: 1
+
+features:
+  numeric_columns: auto
+  exclude: [ID, Target]
+  parse_composite_id: true
+  add_calendar: true
+  add_cyclical_month: true
+  add_spherical_coordinates: true
+  add_spatial_blocks: true
+  add_soil_tws_interactions: true
+  add_spei_contrasts: true
+  imputation: median
+  scaling: standard
+  fit_preprocessing_within_fold: true
+
+model:
+  name: ridge
+  backend: scikit_learn
+  parameters:
+    alpha: 10.0
+    fit_intercept: true
+    solver: auto
+
+evaluation:
+  primary_metric: rmse
+  baseline_run: 000_persistence
+  minimum_relative_improvement: 0.0
+  slices: [fold, month, latitude_band, spatial_block, target_extreme]
+  save_oof_predictions: true
+  save_test_predictions: true
+  run_spatial_stress: true
+  spatial_split_config: split_spatial_stress.yaml
+
+outputs:
+  runs_dir: ../artifacts/runs
+  registry: ../experiments/registry.csv
+  overwrite_existing_run: false
+

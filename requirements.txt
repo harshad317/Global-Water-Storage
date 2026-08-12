@@ -1,0 +1,16 @@
+# Exact versions used by the local verified environment.
+joblib==1.5.3
+numpy==2.0.2
+pandas==2.3.3
+PyYAML==6.0.3
+scikit-learn==1.6.1
+pytest==8.4.2
+
+# Competition model backends. They are imported lazily by the code.
+lightgbm==4.6.0
+xgboost==2.1.4
+catboost==1.2.10
+
+# Report figures.
+matplotlib==3.9.4
+
