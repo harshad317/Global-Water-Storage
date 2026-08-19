@@ -152,8 +152,17 @@ The run is also appended to `experiments/registry.csv`.
 Independently verify any completed candidate before promoting it:
 
 ```bash
-python scripts/verify_run.py --run-dir artifacts/runs/<run-id>
+python scripts/verify_run.py --run-dir artifacts/runs/<run-id> --project-root .
+# or: make verify RUN=artifacts/runs/<run-id>
 ```
+
+`--project-root` is required (GATE-001 correction round 3) and must point at
+a trusted checkout whose `configs/data.yaml` is the canonical, trusted
+policy -- normally this repository's own root (`.`), and never the run
+directory being audited or any other location a run's own artifacts could
+influence. `make verify` wires this from its own `PROJECT_ROOT` variable
+(defaults to `.`; override only to audit against a different trusted
+checkout).
 
 The verifier recomputes OOF RMSE from saved predictions, checks ID and fold
 integrity, re-hashes available raw sources, confirms target exclusion, and

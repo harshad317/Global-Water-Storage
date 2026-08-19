@@ -43,9 +43,23 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         labels_path=(
             resolve_from(config_path, paths["labels"]) if paths.get("labels") else None
         ),
+        starter_notebook_path=(
+            resolve_from(config_path, paths["starter_notebook"])
+            if paths.get("starter_notebook")
+            else None
+        ),
+        trustworthiness_document_path=(
+            resolve_from(config_path, paths["trustworthiness_document"])
+            if paths.get("trustworthiness_document")
+            else None
+        ),
+        expected_test_only_columns=[
+            str(column) for column in schema.get("expected_test_only_columns", [])
+        ],
     )
     print("Wrote data contract: %s" % output)
-    print("Files inspected: %d; review warnings: %d" % (len(contract.files), len(contract.warnings)))
+    total_files = len(contract.files) + len(contract.supplementary_files)
+    print("Files inspected: %d; review warnings: %d" % (total_files, len(contract.warnings)))
     for warning in contract.warnings:
         print("REVIEW: %s" % warning)
     return 0

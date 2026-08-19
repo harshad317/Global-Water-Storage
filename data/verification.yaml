@@ -1,8 +1,10 @@
-# Human-controlled safety boundary. The inspector never marks this verified.
-# After reviewing docs/data_contract.md and the leakage policy, replace the
-# fields below and record the exact contract SHA-256.
-status: unverified
-reviewer: null
-reviewed_at: null
-contract_sha256: null
-notes: Official competition files have not yet been downloaded or reviewed.
+status: verified
+reviewer: "Harshad"
+reviewed_at: "2026-08-13"
+contract_sha256: "15653e23df6d417d355f5230368d26d3fb29f46ae3708d9c962ddf9fa47b2647"
+notes: >-
+  Human-reviewed all five official files and the generated contract.
+  Confirmed TWS(t+1), YYYYMMDD_lat_lon IDs, temporal/spatial geometry,
+  submission Target placeholder, and intentional TWS_t masking.
+  TWS_t_masked must never enter model features. Missing TWS_t must be
+  handled fold-locally without future or target information.

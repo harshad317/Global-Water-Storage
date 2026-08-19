@@ -1,12 +1,26 @@
 # Validation strategy
 
-Status: **VAL-001 frozen (2026-08-13)**. The primary expanding-window split
-below is no longer provisional -- it is frozen against the real, official
-`data/raw/Train.csv` as split ID `expanding_time_18origins_3fold_v1`, with an
-independently verifiable artifact under
-`artifacts/splits/expanding_time_18origins_3fold_v1/` (manifest + compact
-validation-only assignments). See DECISIONS.md D-021 and TASKS.md's VAL-001
-row for the full evidence trail.
+Status: **VAL-001 frozen (2026-08-13); artifact migrated to the canonical v2
+format (2026-08-19) and locally re-verified.** The primary expanding-window
+split below is no longer provisional -- it is frozen against the real,
+official `data/raw/Train.csv` as split ID `expanding_time_18origins_3fold_v1`
+(the logical split identity -- geometry, fold boundaries, mask rule -- is
+unchanged), with an independently verifiable artifact now under
+`artifacts/splits/expanding_time_18origins_3fold_v2/` (manifest.yaml + compact
+validation-only assignments in the canonical fold-first column order). This
+is `configs/split_primary.yaml`'s currently CONFIGURED `frozen_dir` --
+verified clean both via `scripts/freeze_split.py verify` and the production
+`enforce_frozen_split` preflight, most recently re-confirmed 2026-08-19.
+`_v1` (the original 2026-08-13 freeze, written by a legacy `split_freeze.py`
+in a non-canonical `manifest.json`/ID-first-column format) is no longer the
+configured artifact but remains present, byte-for-byte untouched, under
+`artifacts/splits/expanding_time_18origins_3fold_v1/`; `_v1` and `_v2` were
+confirmed semantically identical (same 842,834 IDs, same fold/validation_time/
+simulated_tws_t_masked values, same assignment hash `894c14f4...`) before the
+switch, so this was a pure artifact-format migration, not a re-freeze with
+different geometry. See DECISIONS.md D-021 (original freeze) and D-029 (the
+v1->v2 migration itself), `configs/split_primary.yaml`'s own dated migration
+comment, and TASKS.md's VAL-001 row for the full evidence trail.
 
 ## Goal
 
@@ -42,7 +56,9 @@ model generalizes geographically).
 | Later dates and unseen locations | Spatiotemporal blocking with both restrictions |
 
 The frozen primary config is `configs/split_primary.yaml` (expanding time,
-split ID `expanding_time_18origins_3fold_v1`, status `frozen`). The separate
+split ID `expanding_time_18origins_3fold_v1`, status `frozen`; `frozen_dir`
+now configured at the migrated `_v2` artifact directory -- see the Status
+note above). The separate
 geographic stress config is `configs/split_spatial_stress.yaml` (coarse
 spatial groups); it does not go through the frozen-split gate described
 below -- it remains a diagnostic, not the primary selection split. Update
@@ -109,8 +125,10 @@ modeling, without using targets to choose a favorable value.
 
 Implemented in `drought_forecast.split_freeze` (`scripts/freeze_split.py
 freeze|verify`), not just documented policy. Every accepted split needs, and
-the frozen `expanding_time_18origins_3fold_v1` artifact under
-`artifacts/splits/expanding_time_18origins_3fold_v1/` has:
+the frozen `expanding_time_18origins_3fold_v1` artifact -- currently
+configured and locally verified under
+`artifacts/splits/expanding_time_18origins_3fold_v2/` (see the Status note
+above for the `_v1`-to-`_v2` artifact-format migration) -- has:
 
 - a unique split ID and immutable YAML (`manifest.yaml`, `status: frozen`);
 - a compact `ID -> fold` (plus `validation_time`, `simulated_tws_t_masked`)

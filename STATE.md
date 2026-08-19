@@ -10,10 +10,17 @@ narrative -- do not append new dated activity bullets here.
 
 ## Stage
 
-**DATA-001, PIPE-001 (feature-exclusion enforcement), and PIPE-002
-(raw/canonical schema-role separation) are all accepted (2026-08-13).
-GATE-001 (signed-source immutability enforcement) is implemented and tested,
-at `verify`, awaiting independent review.** A synthetic end-to-end run that
+**DATA-001, PIPE-001 (feature-exclusion enforcement), PIPE-002
+(raw/canonical schema-role separation), GATE-001 (signed-source immutability
+enforcement), VAL-001 (primary frozen validation split), BASE-004 (first
+real candidate, mask-aware Ridge), and BASE-005 (causal-recursive
+persistence/Ridge-residual/LightGBM-residual ladder) are all accepted.
+BASE-005's recursive LightGBM run (`032_recursive_lgbm_residual`) is the
+current best model (pooled OOF RMSE 0.700500; public leaderboard score
+0.788048336) and this repository has since been reconciled into one
+canonical, reproducible BASE-005 checkpoint (2026-08-19, DECISIONS.md
+D-028); see "Next action" below for all three packaged candidates' recorded
+public scores and outstanding human approval.** A synthetic end-to-end run that
 reproduces the complete official naming asymmetry (Train `sample_id`/
 `target`, Test `ID`/`TWS_t_masked`) passes `run_experiment`, `audit_run`,
 ensemble alignment, and submission construction/validation. PIPE-002 closed a
@@ -107,8 +114,13 @@ contract or `data/verification.yaml` is never permitted regardless of
 status. This status transition was explicitly pre-authorized, conditional on
 those checks passing; no further "audit the audit" review round was run.
 
-**VAL-001 is accepted (2026-08-13).** The primary expanding-window split is
-frozen for real against the actual `Train.csv` as split ID
+**VAL-001 is accepted (2026-08-13).** *(Historical: this paragraph documents
+the ORIGINAL 2026-08-13 freeze and the `_v1` artifact directory. As of
+2026-08-19 the configured, currently-verified artifact is `_v2` -- same split
+ID and geometry, migrated artifact format -- see the paragraph immediately
+below for the current state and DECISIONS.md D-029.)* The primary
+expanding-window split is frozen for real against the actual `Train.csv` as
+split ID
 `expanding_time_18origins_3fold_v1` (3 folds; `validation_steps: 18`;
 `minimum_train_steps: 84`; `gap_steps: 0`; 84 + 18*3 = 138 = Train's exact
 observed-timestamp count, so the folds partition every Train month with none
@@ -126,8 +138,11 @@ visible `TWS_t`. A real freeze/verify mechanism now exists
 a compact validation-only artifact (`ID`, `fold`, `validation_time`,
 `simulated_tws_t_masked`) plus a manifest (split configuration, Train hash,
 assignment hash, fold dates/counts, code/config provenance, generation time)
-under `artifacts/splits/expanding_time_18origins_3fold_v1/`, which refuses
-silent overwrites and independently re-verifies on every official run
+under `artifacts/splits/expanding_time_18origins_3fold_v1/` -- the artifact
+`split.frozen_dir` pointed at, and this mechanism verified against, at the
+time (as of 2026-08-19 it points at the migrated `_v2` artifact instead; see
+below) -- which refuses silent overwrites and independently re-verifies
+whichever directory is currently configured on every official run
 (`drought_forecast.experiment.enforce_frozen_split`, opt-in via
 `split.frozen_dir`, wired into `configs/split_primary.yaml`) -- rejecting a
 missing, provisional, stale, tampered, semantically different, or
@@ -139,6 +154,28 @@ the real, official `Test.csv`'s `TWS_t_masked` column exactly (186,913 of
 split (700,620 of 842,834 validation rows masked, 142,214 visible). See
 DECISIONS.md D-021 for the full evidence trail. Full suite 139->167,
 167/167 passing; `ruff check .` clean; syntax check clean.
+
+**VAL-001's frozen artifact was migrated to the canonical v2 format
+(2026-08-19) and is configured + locally verified.** `configs/split_primary.yaml`'s
+`frozen_dir` now points at `artifacts/splits/expanding_time_18origins_3fold_v2/`
+(the same logical split ID and geometry, unchanged -- only the artifact
+directory/format is versioned): the original 2026-08-13 `_v1` freeze was
+written by a legacy `split_freeze.py` in a non-canonical
+`manifest.json`/ID-first-column format that the canonical, restored
+`split_freeze.py` (BASE-005 reconciliation, D-028) cannot verify
+(`verify_frozen_split` fails closed against `_v1` with a missing-`manifest.yaml`
+error); `_v2` is a non-destructive re-freeze of the identical split in the
+canonical `manifest.yaml`/fold-first-column format, confirmed semantically
+identical to `_v1` before the switch (same 842,834 IDs, same fold/
+validation_time/simulated_tws_t_masked values, same assignment hash
+`894c14f4...`), and `_v1` itself was left byte-for-byte untouched. This
+device's real, user-generated `_v2` artifact (not a sandbox-generated copy)
+has been independently confirmed present and clean: both
+`scripts/freeze_split.py verify` and the production `enforce_frozen_split`
+preflight pass against it, and its `validation_assignments.csv` hash
+(`894c14f4...`) matches byte-for-byte. See DECISIONS.md D-029,
+`configs/split_primary.yaml`'s own dated migration comment, and
+`docs/validation_strategy.md`'s Status note for the full detail.
 
 **BASE-004 is accepted (2026-08-13): the first real candidate.** One
 official, mask-aware, direct-Target Ridge run
@@ -160,13 +197,16 @@ recompute matches to float precision). A local-only submission candidate
 (`submissions/candidates/first_ridge_005_ridge_direct_maskaware-20260813T171135159737Z-e724a3ab.csv`,
 SHA-256 `c9988981251d7edb48e087143226581b7e0193ac9bf9ca2ac78c14a59ceafd92`) was
 built and independently re-validated (280,961 rows; exact columns/ID
-set/order; unique/non-null IDs; all-finite Target); never uploaded, registry
-approval/upload fields empty by construction. Spatial stress deliberately
-deferred (sandbox memory headroom well below the mission's 18GB Mac target),
-not skipped. See DECISIONS.md D-022 for the full evidence trail. Full suite
-167->170, 170/170 passing; `ruff check .` clean. **Independent human review
-and explicit upload approval are next -- no further automated action is
-authorized without one.**
+set/order; unique/non-null IDs; all-finite Target). Spatial stress
+deliberately deferred (sandbox memory headroom well below the mission's 18GB
+Mac target), not skipped. See DECISIONS.md D-022 for the full evidence
+trail. Full suite 167->170, 170/170 passing; `ruff check .` clean. This
+candidate was subsequently submitted externally by the human (2026-08-13);
+public score 0.912043271 is recorded in `submissions/registry.csv`
+(DECISIONS.md D-026), and it was later superseded as the accepted best model
+by BASE-005 (below) on every gate metric. Registry `human_approved_at`/
+`human_approved_by`/`selected_for_private` remain empty for all three
+packaged candidates -- see "Next action" for current status.
 
 ## Frozen objective
 
@@ -177,13 +217,28 @@ Predict `TWS(t+1)` from information available at time `t`. Optimize the complete
 
 | Item | Value |
 |---|---|
-| Accepted run | `005_ridge_direct_maskaware-20260813T171135159737Z-e724a3ab` (BASE-004) |
-| Primary OOF RMSE | 0.811934 (pooled, 842,834 rows) |
-| Persistence OOF RMSE | 0.572547 (visible-only, 142,214 rows / 16.87% coverage) |
-| Spatial stress RMSE | Not measured -- deliberately deferred (sandbox memory headroom) |
-| Extreme-event RMSE | 1.811762 (low/high tail, see `slice_metrics.csv`) |
-| Public leaderboard score | Not submitted |
-| Reproducible candidate | `submissions/candidates/first_ridge_005_ridge_direct_maskaware-20260813T171135159737Z-e724a3ab.csv` (not uploaded; human approval pending) |
+| Accepted run | `032_recursive_lgbm_residual-20260818T091012643697Z-ebcab2a0` (BASE-005, recursive LightGBM residual) |
+| Primary OOF RMSE | 0.700500 (pooled, 842,834 rows) |
+| Public leaderboard score | 0.788048336 (DECISIONS.md D-027) |
+| Reproducible candidate | `submissions/candidates/third_recursive_lgbm_032_recursive_lgbm_residual-20260818T091012643697Z-ebcab2a0.csv` (submitted externally 2026-08-18; registry approval fields not yet recorded) |
+
+All three packaged, independently verified candidates have now been
+submitted externally by the human, with public scores recorded (lower RMSE
+is better; DECISIONS.md D-026/D-027):
+
+| Candidate | Local OOF RMSE | Public score | Notes |
+|---|---:|---:|---|
+| BASE-004 `005_ridge_direct_maskaware` (mask-aware Ridge) | 0.811934 | 0.912043271 | Submitted 2026-08-13; superseded |
+| BASE-005 rung B `031_recursive_ridge_residual` (recursive Ridge) | 0.709940 | 0.793204417 | Submitted 2026-08-18; superseded |
+| BASE-005 rung C `032_recursive_lgbm_residual` (recursive LightGBM) | 0.700500 | 0.788048336 | Submitted 2026-08-18; current best |
+
+None of the three has a recorded `human_approved_at`/`human_approved_by`/
+`selected_for_private` in `submissions/registry.csv` yet (see "Next
+action"). BASE-004-specific slice metrics, not yet reproduced for BASE-005's
+rungs (see each run's own `report.md`): persistence OOF RMSE 0.572547
+(visible-only, 142,214 rows / 16.87% coverage); spatial stress RMSE not
+measured (deliberately deferred, sandbox memory headroom); extreme-event
+RMSE 1.811762 (low/high tail, see `slice_metrics.csv`).
 
 ## Active work
 
@@ -195,7 +250,9 @@ Predict `TWS(t+1)` from information available at time `t`. Optimize the complete
 | Schema-role boundary hardening (PIPE-002) | Agent (Explorer) | 2026-08-13 | Accepted 2026-08-13 |
 | Signed-source immutability enforcement (GATE-001) | Agent (Explorer) | 2026-08-13 | Accepted 2026-08-13 -- checkpoint closed against real official data |
 | Primary validation split (VAL-001) | Agent (Explorer) | 2026-08-13 | Accepted 2026-08-13 -- frozen against real data |
-| First mask-aware Ridge candidate (BASE-004) | Agent (Explorer) | 2026-08-13 | Accepted 2026-08-13 -- run + verify + local packaging complete; upload not authorized |
+| First mask-aware Ridge candidate (BASE-004) | Agent (Explorer) | 2026-08-13 | Accepted 2026-08-13 -- run + verify + packaging complete; submitted externally 2026-08-13, public score recorded (D-026); superseded by BASE-005 |
+| Causal-recursive ladder (BASE-005) | Agent (Explorer) | 2026-08-18 | Accepted 2026-08-18 -- 3 runs (persistence/Ridge-residual/LightGBM-residual) against real data; rungs B/C submitted externally 2026-08-18, public scores recorded (D-027); rung C (`032`) is current best |
+| BASE-005 repository reconciliation | Agent (Explorer) | 2026-08-19 | Completed 2026-08-19 -- one canonical checkpoint (D-028); repo-hygiene only, no model/metric/candidate change |
 
 ## Human gates
 
@@ -215,9 +272,12 @@ Predict `TWS(t+1)` from information available at time `t`. Optimize the complete
 | Counter | Used | Limit |
 |---|---:|---:|
 | Today | 0 | 5 |
-| Overall | 0 | 200 |
+| Overall | 3 | 200 |
 
-No tool or agent is authorized to spend this budget.
+All 3 overall submissions were made externally by the human (BASE-004 on
+2026-08-13; BASE-005 rungs B and C on 2026-08-18 -- see "Current best" and
+DECISIONS.md D-026/D-027), never by an automated tool or agent. No tool or
+agent is authorized to spend this budget.
 
 ## Known blockers and risks
 

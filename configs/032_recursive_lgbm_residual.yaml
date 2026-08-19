@@ -1,0 +1,130 @@
+version: 1
+
+experiment:
+  name: 032_recursive_lgbm_residual
+  hypothesis_id: BASE-005
+  hypothesis: >-
+    Hypothesis C of the BASE-005 bounded model ladder (primary challenger):
+    nonlinear residual boosting on Target - TWS_t, scored through the same
+    causal recursive rollout as 030/031, using one fixed conservative
+    LightGBM configuration with no parameter sweep. Hyperparameters reuse
+    020_lgbm_residual's existing checked-in values (num_leaves=31,
+    n_estimators=1200, learning_rate=0.03, min_child_samples=100,
+    subsample=0.8, colsample_bytree=0.8, reg_alpha=0.1, reg_lambda=1.0)
+    exactly where the mission's fixed-config allowance permits reuse of an
+    existing checked-in value, and adds only what the mission explicitly
+    requires beyond that: max_bin=127, subsample_freq=1 (necessary for
+    subsample to take effect at all in LightGBM -- otherwise silently
+    ignored), n_jobs=4 (mission cap, replacing 020's n_jobs=-1), and this
+    run's own deterministic seed. Early stopping uses validation labels only
+    for scoring/stopping (drought_forecast.recursive.run_recursive_cv fits
+    each fold's model exactly once on real historical Target(t)==TWS_t(t+1)
+    adjacency, identical to non-recursive training); it never uses the
+    recursive rollout state as an early-stopping signal.
+  acceptance: >-
+    Complete-coverage, finite OOF and Test predictions; chain-depth
+    diagnostics recorded for depths 0-6; full-data refit provenance recorded
+    separately from fold provenance, with n_estimators selected from the
+    median CV best_iteration_ and refit on all Train without Test-based
+    early stopping; primary OOF RMSE and the Test-depth-weighted secondary
+    metric both reported for the promotion gate; if error grows badly with
+    chain depth, report that plainly rather than packaging a degraded
+    candidate.
+  seed: 20260818
+  deterministic: true
+  max_runtime_minutes: 90
+
+data_config: data.yaml
+split_config: split_primary.yaml
+
+task:
+  formulation: residual
+  target_column: Target
+  reference_column: TWS_t
+  residual_definition: Target - TWS_t
+  final_prediction: TWS_t + predicted_residual
+  prediction_horizon_steps: 1
+
+features:
+  numeric_columns: auto
+  exclude: [ID, Target]
+  parse_composite_id: true
+  add_calendar: true
+  add_cyclical_month: true
+  add_spherical_coordinates: true
+  add_spatial_blocks: true
+  # Deliberately matches 030/031 and the locked reference: identical feature
+  # SET across the whole BASE-005 ladder for a clean attribution of any
+  # metric change to the causal-rollout + estimator change alone. See
+  # DECISIONS.md.
+  add_soil_tws_interactions: false
+  add_spei_contrasts: true
+  # Unlike 020_lgbm_residual's imputation: median, this run uses none: the
+  # recursive rollout already resolves TWS_t for every masked row (real if
+  # visible, rollout-predicted if masked), so masked-TWS_t imputation is no
+  # longer load-bearing the way it was for 020's non-recursive pass -- and
+  # LightGBM's native missing-value split handling is a more faithful choice
+  # than an imposed median for any genuine remaining gaps in derived
+  # features. Matches 030/031's none/none preprocessing choice for the same
+  # model-family-appropriate reasoning. See DECISIONS.md.
+  imputation: none
+  scaling: none
+  fit_preprocessing_within_fold: true
+  dtype: float32
+
+validation_masking:
+  enabled: true
+  column: TWS_t
+
+# BASE-005 Phase 2-3: identical opt-in causal recursive inference wiring as
+# 030/031. Phase 3's full-data refit applies the median-CV-best-iteration
+# rule (drought_forecast.recursive.run_recursive_cv) instead of Test-based
+# early stopping for the single full-Train LightGBM refit.
+inference:
+  mode: recursive
+  test_masked_column: TWS_t_masked
+  expected_max_train_time: "2015-08"
+
+model:
+  name: lightgbm
+  backend: lightgbm
+  parameters:
+    objective: regression
+    metric: rmse
+    n_estimators: 1200
+    learning_rate: 0.03
+    num_leaves: 31
+    max_depth: -1
+    min_child_samples: 100
+    max_bin: 127
+    subsample: 0.8
+    subsample_freq: 1
+    colsample_bytree: 0.8
+    reg_alpha: 0.1
+    reg_lambda: 1.0
+    random_state: 20260818
+    n_jobs: 4
+    verbosity: -1
+  fit:
+    early_stopping_rounds: 100
+
+evaluation:
+  primary_metric: rmse
+  baseline_run: 000_persistence
+  challenger_run: 031_recursive_ridge_residual
+  minimum_relative_improvement: 0.0
+  slices: [fold, month, latitude_band, spatial_block, target_extreme]
+  save_oof_predictions: true
+  save_test_predictions: true
+  save_feature_importance: true
+  # Deferred for the same memory reasoning as 005/030/031 (this sandbox's
+  # ~7.8 GB RAM vs. the mission's 18 GB Mac target), compounded here by
+  # LightGBM's own training memory footprint plus recursive rollout state
+  # bookkeeping. Recorded as deferred, not skipped -- see DECISIONS.md.
+  run_spatial_stress: false
+  spatial_split_config: split_spatial_stress.yaml
+
+outputs:
+  runs_dir: ../artifacts/runs
+  registry: ../experiments/registry.csv
+  overwrite_existing_run: false

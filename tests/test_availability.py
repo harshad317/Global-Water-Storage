@@ -39,6 +39,9 @@ def _load_test() -> pd.DataFrame:
     )
 
 
+@pytest.mark.skipif(
+    not TRAIN_PATH.is_file(), reason="real data/raw/Train.csv is not present in this environment"
+)
 def test_train_target_matches_next_month_tws_for_same_cell() -> None:
     train = _load_train().copy()
     train["time"] = pd.to_datetime(train["time"], errors="raise")
@@ -59,6 +62,9 @@ def test_train_target_matches_next_month_tws_for_same_cell() -> None:
     assert float(np.max(np.abs(residual))) == 0.0
 
 
+@pytest.mark.skipif(
+    not TEST_PATH.is_file(), reason="real data/raw/Test.csv is not present in this environment"
+)
 def test_official_test_mask_matches_held_out_month_rule_exactly() -> None:
     test = _load_test().copy()
     mask = simulate_tws_t_masking(test, id_column="ID")
@@ -68,6 +74,9 @@ def test_official_test_mask_matches_held_out_month_rule_exactly() -> None:
     assert int((mask != expected).sum()) == 0
 
 
+@pytest.mark.skipif(
+    not TEST_PATH.is_file(), reason="real data/raw/Test.csv is not present in this environment"
+)
 def test_official_test_chain_depth_counts_match_the_locked_reference() -> None:
     test = _load_test().copy()
     mask = simulate_tws_t_masking(test, id_column="ID")

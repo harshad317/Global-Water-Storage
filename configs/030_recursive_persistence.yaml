@@ -1,0 +1,97 @@
+version: 1
+
+experiment:
+  name: 030_recursive_persistence
+  hypothesis_id: BASE-005
+  hypothesis: >-
+    Hypothesis A of the BASE-005 bounded model ladder: a pure causal
+    recursive-rollout baseline with no estimator tuning at all. Every
+    masked validation/Test row's TWS_t input is the rollout's own
+    prediction for that cell exactly one calendar month earlier, propagated
+    causally (drought_forecast.recursive.recursive_rollout) -- never
+    median-imputed the way the locked reference (005_ridge_direct_maskaware)
+    was. Because model=persistence + task.formulation=direct, the predicted
+    Target equals whatever TWS_t the rollout resolved (real if visible,
+    recursive if masked) exactly: this run exercises and validates the
+    causal-rollout PLUMBING itself against the real 2,154,021-row Train /
+    280,961-row Test files, before any real estimator is layered on top in
+    031/032.
+  acceptance: >-
+    Complete-coverage, finite OOF and Test predictions; chain-depth
+    diagnostics recorded for depths 0-6; full-data refit provenance
+    recorded separately from fold provenance; masked-row predictions
+    produced exclusively by rollout state, never by imputation; the
+    rollout's own reported chain-depth histogram on the real Test frame
+    matches BASE-005 Phase 1 item 3's independently confirmed evidence
+    exactly (94048/62576/46777/31076/15560/15479/15445).
+  seed: 20260818
+  deterministic: true
+  max_runtime_minutes: 30
+
+data_config: data.yaml
+split_config: split_primary.yaml
+
+task:
+  formulation: direct
+  target_column: Target
+  reference_column: TWS_t
+  prediction_horizon_steps: 1
+
+features:
+  numeric_columns: auto
+  exclude: [ID, Target]
+  parse_composite_id: true
+  add_calendar: true
+  add_cyclical_month: true
+  add_spherical_coordinates: true
+  add_spatial_blocks: true
+  # Deliberately matches the locked reference (005_ridge_direct_maskaware):
+  # keeping the feature SET identical across the whole BASE-005 ladder
+  # (030/031/032) means every difference in these runs' metrics is
+  # attributable to the causal-rollout + estimator change alone, never a
+  # confounded feature-set change. See DECISIONS.md.
+  add_soil_tws_interactions: false
+  add_spei_contrasts: true
+  imputation: none
+  scaling: none
+  fit_preprocessing_within_fold: true
+  dtype: float32
+
+validation_masking:
+  enabled: true
+  column: TWS_t
+
+# BASE-005 Phase 2-3: opt-in causal recursive inference, identical
+# implementation for frozen OOF validation and Test inference
+# (drought_forecast.recursive.run_recursive_cv). test_masked_column is the
+# real official Test.csv column (confirmed zero mismatches against the
+# target-independent masking rule in BASE-005 Phase 1 item 2).
+# expected_max_train_time enforces Phase 3's "assert maximum Train time is
+# 2015-08" requirement against the real data (never hardcoded in library
+# code -- see drought_forecast.recursive.run_recursive_cv's docstring).
+inference:
+  mode: recursive
+  test_masked_column: TWS_t_masked
+  expected_max_train_time: "2015-08"
+
+model:
+  name: persistence
+
+evaluation:
+  primary_metric: rmse
+  baseline_run: 000_persistence
+  minimum_relative_improvement: 0.0
+  slices: [fold, month, latitude_band, spatial_block, target_extreme]
+  save_oof_predictions: true
+  save_test_predictions: true
+  # Deferred for the same reason as 005_ridge_direct_maskaware: this
+  # sandbox's ~7.8 GB RAM / no swap vs. the mission's 18 GB Mac target, and
+  # a spatial stress pass would be a second, independent full pass over the
+  # same data. Recorded as deferred, not skipped -- see DECISIONS.md.
+  run_spatial_stress: false
+  spatial_split_config: split_spatial_stress.yaml
+
+outputs:
+  runs_dir: ../artifacts/runs
+  registry: ../experiments/registry.csv
+  overwrite_existing_run: false

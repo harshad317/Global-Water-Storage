@@ -22,7 +22,7 @@ def _grid_frame() -> pd.DataFrame:
         for latitude, longitude in coordinates:
             rows.append(
                 {
-                    "ID": f"2023{period:02d}_{latitude:g}_{longitude:g}",
+                    "ID": f"2023{period:02d}01_{latitude:g}_{longitude:g}",
                     "TWS_t": float(period),
                 }
             )

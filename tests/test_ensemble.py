@@ -93,3 +93,101 @@ def test_build_ensemble_writes_id_aligned_artifacts(tmp_path):
     test_output = pd.read_csv(result.test_predictions_path)
     assert test_output["ID"].tolist() == ["t1", "t2"]
     assert np.isfinite(test_output["prediction"]).all()
+
+
+def _write_two_members(runs_dir):
+    for run_id in ("run-a", "run-b"):
+        (runs_dir / run_id).mkdir(parents=True)
+    target = pd.DataFrame({"ID": ["x", "y", "z"], "Target": [1.0, 2.0, 3.0]})
+    target.assign(prediction=[1.0, 2.2, 2.8]).to_csv(
+        runs_dir / "run-a" / "oof_predictions.csv", index=False
+    )
+    target.assign(prediction=[1.1, 1.9, 3.2]).to_csv(
+        runs_dir / "run-b" / "oof_predictions.csv", index=False
+    )
+    pd.DataFrame({"ID": ["t1", "t2"], "prediction": [4.0, 5.0]}).to_csv(
+        runs_dir / "run-a" / "test_predictions.csv", index=False
+    )
+    pd.DataFrame({"ID": ["t1", "t2"], "prediction": [3.9, 5.1]}).to_csv(
+        runs_dir / "run-b" / "test_predictions.csv", index=False
+    )
+
+
+def test_build_ensemble_emits_canonical_id_target_columns(tmp_path):
+    """Item 4 (PIPE-002 continuation): build_ensemble's own persisted
+    oof_predictions.csv/test_predictions.csv must use the canonical ID/Target
+    column names -- proving full member consumption through to canonical
+    output, not just that the config declared canonical names.
+    """
+    runs = tmp_path / "runs"
+    _write_two_members(runs)
+    config = {
+        "ensemble": {
+            "name": "canonical-check",
+            "members": ["run-a", "run-b"],
+            "join_key": "ID",
+            "target_column": "Target",
+            "prediction_column": "prediction",
+        },
+        "optimization": {"weight_sum": 1.0},
+        "outputs": {
+            "runs_dir": "runs",
+            "ensemble_dir": "ensembles",
+            "overwrite_existing_run": False,
+        },
+    }
+    config_path = tmp_path / "ensemble.yaml"
+    config_path.write_text(yaml.safe_dump(config), encoding="utf-8")
+
+    result = build_ensemble(config_path)
+
+    oof_output = pd.read_csv(result.oof_predictions_path)
+    test_output = pd.read_csv(result.test_predictions_path)
+    assert {"ID", "Target"}.issubset(oof_output.columns)
+    assert "ID" in test_output.columns
+    assert len(oof_output) == 3
+    assert len(test_output) == 2
+
+
+def test_build_ensemble_rejects_noncanonical_join_key(tmp_path):
+    """Item 4: a non-canonical join_key must be rejected explicitly, not
+    silently honored or silently overridden -- every member OOF/test file
+    this pipeline produces is always keyed by canonical ID (D-013), so a
+    different join_key could never correctly match a real member file."""
+    runs = tmp_path / "runs"
+    _write_two_members(runs)
+    config = {
+        "ensemble": {
+            "name": "bad-join-key",
+            "members": ["run-a", "run-b"],
+            "join_key": "sample_id",
+            "target_column": "Target",
+        },
+        "outputs": {"runs_dir": "runs", "ensemble_dir": "ensembles"},
+    }
+    config_path = tmp_path / "ensemble.yaml"
+    config_path.write_text(yaml.safe_dump(config), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="join_key"):
+        build_ensemble(config_path)
+
+
+def test_build_ensemble_rejects_noncanonical_target_column(tmp_path):
+    """Item 4: a non-canonical target_column must also be rejected
+    explicitly, for the same reason as join_key above."""
+    runs = tmp_path / "runs"
+    _write_two_members(runs)
+    config = {
+        "ensemble": {
+            "name": "bad-target-column",
+            "members": ["run-a", "run-b"],
+            "join_key": "ID",
+            "target_column": "target",
+        },
+        "outputs": {"runs_dir": "runs", "ensemble_dir": "ensembles"},
+    }
+    config_path = tmp_path / "ensemble.yaml"
+    config_path.write_text(yaml.safe_dump(config), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="target_column"):
+        build_ensemble(config_path)

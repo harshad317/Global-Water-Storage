@@ -27,7 +27,7 @@ def _write_synthetic_project(tmp_path):
             target = tws + 0.6 * spei_01 - 0.2 * spei_12 + 0.1 * soil
             rows.append(
                 {
-                    "ID": "%s_%s_%s" % (period.strftime("%Y%m"), latitude, longitude),
+                    "ID": "%s_%s_%s" % (period.to_timestamp().strftime("%Y%m%d"), latitude, longitude),
                     "TWS_t": tws,
                     "SPEI_01": spei_01,
                     "SPEI_12": spei_12,
@@ -40,7 +40,7 @@ def _write_synthetic_project(tmp_path):
     for cell_index, (latitude, longitude) in enumerate(cells):
         test_rows.append(
             {
-                "ID": "202209_%s_%s" % (latitude, longitude),
+                "ID": "20220901_%s_%s" % (latitude, longitude),
                 "TWS_t": 13.2 + 0.15 * cell_index,
                 "SPEI_01": -0.4 + 0.1 * cell_index,
                 "SPEI_12": 1.6 - 0.05 * cell_index,
@@ -54,6 +54,11 @@ def _write_synthetic_project(tmp_path):
     sample.to_csv(raw_dir / "SampleSubmission.csv", index=False)
 
     data_config = {
+        # GATE-001 correction round 5, item 1: an explicit data_mode is now
+        # required -- a missing value fails run_experiment outright, so this
+        # synthetic smoke-test fixture must declare it rather than relying
+        # on the absence of human_gate to imply synthetic.
+        "data_mode": "synthetic",
         "paths": {
             "train": "../data/raw/Train.csv",
             "test": "../data/raw/Test.csv",
@@ -145,5 +150,5 @@ def test_synthetic_experiment_is_deterministic_and_auditable(tmp_path):
     registry = pd.read_csv(tmp_path / "experiments" / "registry.csv")
     assert len(registry) == 2
     assert set(registry["status"]) == {"completed"}
-    audit = audit_run(first.run_dir)
+    audit = audit_run(first.run_dir, project_root=tmp_path)
     assert audit.passed, audit.errors

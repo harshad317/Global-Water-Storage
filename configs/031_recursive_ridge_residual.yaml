@@ -1,0 +1,105 @@
+version: 1
+
+experiment:
+  name: 031_recursive_ridge_residual
+  hypothesis_id: BASE-005
+  hypothesis: >-
+    Hypothesis B of the BASE-005 bounded model ladder: a regularized linear
+    model trained on the residual Target - TWS_t (the existing checked-in
+    010_ridge_residual formulation and alpha=10.0 -- no new tuning), but
+    scored through the causal recursive rollout instead of a single
+    vectorized pass. At inference time every row's final prediction is
+    recursive_current_TWS_t + predicted_residual, where recursive_current_TWS_t
+    is the rollout's own causally-resolved value (real if visible, the
+    rollout's prior-month prediction if masked) -- never the hidden true
+    validation TWS_t. drought_forecast.recursive.run_recursive_cv already
+    implements and tests this exact residual-restoration path
+    (test_recursive_ridge_residual_end_to_end_and_audit_passes), so this
+    config only wires that tested machinery to the real data.
+  acceptance: >-
+    Complete-coverage, finite OOF and Test predictions; chain-depth
+    diagnostics recorded for depths 0-6; full-data refit provenance recorded
+    separately from fold provenance; residual restoration uses exclusively
+    rollout-resolved TWS_t, never hidden validation truth; primary OOF RMSE
+    and the Test-depth-weighted secondary metric both reported for the
+    promotion gate.
+  seed: 20260818
+  deterministic: true
+  max_runtime_minutes: 45
+
+data_config: data.yaml
+split_config: split_primary.yaml
+
+task:
+  formulation: residual
+  target_column: Target
+  reference_column: TWS_t
+  residual_definition: Target - TWS_t
+  final_prediction: TWS_t + predicted_residual
+  prediction_horizon_steps: 1
+
+features:
+  numeric_columns: auto
+  exclude: [ID, Target]
+  parse_composite_id: true
+  add_calendar: true
+  add_cyclical_month: true
+  add_spherical_coordinates: true
+  add_spatial_blocks: true
+  # Deliberately matches 030_recursive_persistence and the locked reference
+  # (005_ridge_direct_maskaware): keeping the feature SET identical across
+  # the whole BASE-005 ladder (030/031/032) means every difference in these
+  # runs' metrics is attributable to the causal-rollout + estimator change
+  # alone, never a confounded feature-set change. See DECISIONS.md.
+  add_soil_tws_interactions: false
+  add_spei_contrasts: true
+  imputation: median
+  scaling: standard
+  fit_preprocessing_within_fold: true
+  dtype: float32
+
+validation_masking:
+  enabled: true
+  column: TWS_t
+
+# BASE-005 Phase 2-3: identical opt-in causal recursive inference wiring as
+# 030_recursive_persistence -- see that config's comment for the full
+# rationale. Residual restoration inside run_recursive_cv adds the rollout's
+# resolved TWS_t (never hidden truth) to the predicted residual at every
+# chain depth.
+inference:
+  mode: recursive
+  test_masked_column: TWS_t_masked
+  expected_max_train_time: "2015-08"
+
+model:
+  name: ridge
+  backend: scikit_learn
+  parameters:
+    # Reusing the existing checked-in 010_ridge_residual alpha exactly --
+    # no sweep, no new tuning, consistent with the mission's "existing
+    # checked-in value" allowance for the ladder.
+    alpha: 10.0
+    fit_intercept: true
+    solver: auto
+
+evaluation:
+  primary_metric: rmse
+  baseline_run: 000_persistence
+  challenger_run: 030_recursive_persistence
+  minimum_relative_improvement: 0.0
+  slices: [fold, month, latitude_band, spatial_block, target_extreme]
+  save_oof_predictions: true
+  save_test_predictions: true
+  # Deferred for the same memory reasoning as 005_ridge_direct_maskaware and
+  # 030_recursive_persistence (this sandbox's ~7.8 GB RAM vs. the mission's
+  # 18 GB Mac target); the recursive rollout adds state bookkeeping on top of
+  # the primary CV pass, so the same deferral applies at least as strongly
+  # here. Recorded as deferred, not skipped -- see DECISIONS.md.
+  run_spatial_stress: false
+  spatial_split_config: split_spatial_stress.yaml
+
+outputs:
+  runs_dir: ../artifacts/runs
+  registry: ../experiments/registry.csv
+  overwrite_existing_run: false

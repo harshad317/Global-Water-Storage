@@ -10,7 +10,7 @@ split:
   gap_steps: 0
   validation_steps: 18
   minimum_train_steps: 84
-  frozen_dir: ../artifacts/splits/expanding_time_18origins_3fold_v1
+  frozen_dir: ../artifacts/splits/expanding_time_18origins_3fold_v2
 
 invariants:
   require_unique_ids: true
@@ -24,6 +24,31 @@ selection:
   aggregation: pooled_oof
   compare_on_identical_ids: true
 
+# BASE-005 reconciliation, v2 migration (2026-08-19): frozen_dir now points at
+# expanding_time_18origins_3fold_v2, NOT _v1. _v1 was frozen on 2026-08-13 by
+# an earlier, legacy split_freeze.py that wrote manifest.json (not
+# manifest.yaml) and ID-first assignment columns (ID,fold,validation_time,
+# simulated_tws_t_masked); the canonical split_freeze.py restored during the
+# BASE-005 reconciliation requires manifest.yaml and fold-first columns
+# (fold,ID,validation_time,simulated_tws_t_masked), so `verify_frozen_split`
+# fails closed against _v1 with "Frozen split manifest is missing:
+# .../manifest.yaml" -- confirmed by literally running
+# `scripts/freeze_split.py verify --frozen-dir
+# artifacts/splits/expanding_time_18origins_3fold_v1`. _v2 is a
+# non-destructive re-freeze in the canonical format, produced by the same
+# `scripts/freeze_split.py freeze` invocation below with
+# --output .../expanding_time_18origins_3fold_v2; _v1 itself was left
+# byte-for-byte untouched (still present, still readable, just no longer the
+# configured frozen_dir). Before switching frozen_dir, _v1 and _v2 were
+# compared semantically (columns normalized, sorted by ID): exactly 842,834
+# matching IDs, 0 differences in fold/validation_time/
+# simulated_tws_t_masked, 700,620 masked + 142,214 visible in both -- same
+# split_id (expanding_time_18origins_3fold_v1, unchanged -- only the
+# artifact directory is versioned, the logical split identity is not), same
+# train_hash, same assignment_hash (894c14f4...), proving this is a pure
+# format migration with no change to which rows are masked or how folds are
+# assigned. See DECISIONS.md for the dated entry.
+#
 # VAL-001 (2026-08-13): frozen for real against the actual Train.csv via
 #   PYTHONPATH=src python scripts/freeze_split.py freeze \
 #     --train data/raw/Train.csv --split-config configs/split_primary.yaml \

@@ -23,6 +23,71 @@ The checked-in experiment configs enforce the corresponding approval and
 contract hash through `data/verification.yaml`; agents must never mark it
 verified on a human's behalf.
 
+`docs/data_contract.md` is a generated evidence snapshot, not the approval
+itself -- regenerating it proves nothing about whether the current raw files
+are authorized. Authoritative human approval is `data/verification.yaml`
+(status, reviewer, date) plus an exact match between its recorded
+`contract_sha256` and the contract file's current hash, plus the five
+official source files' current hashes still matching the hashes that signed
+contract recorded for them, under an exact per-key required filename, not a
+basename-only lookup. Whether any of this applies at all is decided by one
+explicit, top-level `data_config.data_mode` field -- `"official"` or
+`"synthetic"`, never inferred from `human_gate`, from paths being configured
+or absent, or from anything else (`drought_forecast.data.resolve_data_mode`;
+GATE-001 correction round 5). A missing or invalid `data_mode` fails closed
+in both the preflight and the audit; an explicit `"synthetic"` is honored
+unconditionally, even for a config that is official in every other respect,
+since an explicit declaration is authoritative over every other signal --
+closing off the earlier "does this look official" heuristic entirely. An
+explicit `"official"` declaration must still be internally consistent --
+`human_gate.require_verified_contract: true` AND every required official
+path configured (`drought_forecast.data.official_mode_problems`, shared by
+both the preflight and the audit) -- checked before
+`drought_forecast.experiment.enforce_source_immutability` does anything
+else: before an official run creates a run directory, writes an artifact,
+loads a CSV, or fits anything. `drought_forecast.experiment._load_data`
+then hashes and parses each official CSV from the exact same bytes, read
+once, immediately before that data is actually used, closing the window
+between the preflight check and loading more strongly than a second,
+separate re-hash could. `_load_data` resolves `data_mode` before doing
+anything else, so a synthetic config never inspects `human_gate` at all --
+not merely happens to pass whatever it contains (GATE-001 correction round
+6). Both `enforce_source_immutability` and `_load_data` verify the signed
+contract through one shared helper,
+`drought_forecast.experiment._verify_and_parse_contract`, which reads the
+contract's bytes exactly once per call -- hash-checking
+`data/verification.yaml`'s approval and parsing the Source files table from
+that same read -- bringing the contract's total reads across one official
+run down to two, one per call site, deliberately not collapsed to a single
+shared read, since the two call sites must still verify at the two
+different moments that close the swap-and-restore window described above.
+`drought_forecast.audit.audit_run` independently re-derives the same
+evidence afterward, but requires a caller-supplied `project_root` -- a
+trusted project checkout, never the run directory being audited -- and
+reads `data_mode` plus the canonical contract, verification, and required
+source-file paths EXCLUSIVELY from `project_root/configs/data.yaml`, which
+must itself exist and be readable: a missing or unreadable trusted policy
+file fails the audit outright instead of being silently treated as proof
+the run is synthetic. None of a run's own `resolved_config.yaml` (its
+`data_mode`, its `human_gate` flag, its claimed paths, or its recorded
+hashes) can influence that classification or path resolution any more; for
+an official run this also covers `SampleSubmission.csv` itself, which
+`audit_run` resolves from the trusted `project_root` rather than the run's
+own config, so a run cannot redirect that check at a decoy file engineered
+to match incomplete predictions -- and the signed contract and the trusted
+`SampleSubmission.csv` are each read exactly once, atomically hashing and
+parsing the same in-memory bytes, never a separate hash-only read followed
+by a separate parse (GATE-001 correction round 5). The general, best-effort
+`available_source_hashes_match` check (every run, official or not, resolved
+from the run's own config) reuses that same trusted `SampleSubmission.csv`
+hash whenever a run's own claimed path for that key resolves to the
+identical file, instead of a second, independent hash read of it (GATE-001
+correction round 6). `audit_run` only cross-checks a run's self-reported
+`verified_source_hashes` against this independently-derived evidence, never
+trusting it alone. Never alter a
+signed `docs/data_contract.md` or `data/verification.yaml` by hand;
+regenerate and re-review through the normal inspection flow instead.
+
 ## Roles
 
 - **Explorer:** performs read-only investigation and proposes one measurable

@@ -411,3 +411,81 @@ def test_real_frozen_split_matches_the_mission_fold_table() -> None:
     # before the real Test set's first origin (2015-09), so the boundary
     # this frozen split's last fold ends on (2015-08) has zero artificial gap.
     assert pd.to_datetime(train["time"]).max().strftime("%Y-%m-%d") == "2015-08-01"
+
+
+# ---------------------------------------------------------------------------
+# BASE-005 reconciliation, v2 migration regression: exercise whatever
+# artifact configs/split_primary.yaml's frozen_dir ACTUALLY points to right
+# now, through the real production call path (resolve_experiment_config +
+# enforce_frozen_split, exactly what run_experiment calls before doing
+# anything else) -- not a hardcoded directory name. A synthetic fixture using
+# a fabricated frozen_dir/manifest can never catch a real, on-disk artifact
+# drifting out of the format the current split_freeze.py expects: that
+# exact failure mode (frozen_dir pointing at a legacy manifest.json/
+# ID-first-column artifact the canonical loader cannot read) shipped
+# undetected in this repo's real artifacts/splits/expanding_time_18origins_
+# 3fold_v1 until this test was added, precisely because every other test
+# freezes its own fixture with the CURRENT code -- it can't reproduce
+# "the configured artifact was frozen by an older version of this code".
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.skipif(not REAL_TRAIN_CSV.is_file(), reason="real data/raw/Train.csv is not present in this environment")
+def test_the_actually_configured_frozen_split_artifact_verifies_clean() -> None:
+    """Regression for the BASE-005 v1->v2 migration: whatever directory
+    configs/split_primary.yaml's frozen_dir currently names must be a real,
+    canonical-format artifact that verify_frozen_split (and therefore
+    enforce_frozen_split, and therefore every official recursive run) can
+    actually load -- not a stale/legacy/differently-formatted one."""
+
+    from drought_forecast.experiment import enforce_frozen_split, resolve_experiment_config
+
+    configs_dir = REAL_SPLIT_CONFIG.parent
+    candidate_configs = [
+        configs_dir / "032_recursive_lgbm_residual.yaml",
+        configs_dir / "031_recursive_ridge_residual.yaml",
+        configs_dir / "030_recursive_persistence.yaml",
+    ]
+    experiment_config_path = next((p for p in candidate_configs if p.is_file()), None)
+    if experiment_config_path is None:
+        pytest.skip("no real BASE-005 experiment config found alongside configs/split_primary.yaml")
+
+    split_section = load_yaml(REAL_SPLIT_CONFIG)["split"]
+    frozen_dir = (REAL_SPLIT_CONFIG.parent / str(split_section["frozen_dir"])).resolve()
+    # Deliberately NOT a skip: real data/raw/Train.csv is present in this
+    # environment (guarded by this test's own module-level skipif), so a
+    # missing configured artifact here is a genuine, actionable failure --
+    # e.g. configs/split_primary.yaml's frozen_dir was repointed at a new
+    # version that was never actually frozen on this machine. Skipping would
+    # silently hide exactly that mistake; only the absence of real raw data
+    # (checked above, before this line is ever reached) is a legitimate
+    # reason to skip this test.
+    assert frozen_dir.is_dir(), (
+        f"configs/split_primary.yaml's configured frozen_dir {frozen_dir} does not "
+        "exist, but real data/raw/Train.csv IS present in this environment -- run "
+        "`PYTHONPATH=src python scripts/freeze_split.py freeze --train "
+        "data/raw/Train.csv --split-config configs/split_primary.yaml --output "
+        f"{frozen_dir} --project-root .` to freeze it, then re-run this test."
+    )
+
+    resolved = resolve_experiment_config(experiment_config_path)
+    manifest = enforce_frozen_split(resolved)
+
+    assert manifest, "enforce_frozen_split returned no manifest for a declared frozen_dir"
+    assert manifest["status"] == "frozen"
+    assert manifest["totals"]["validation_rows"] == 842_834
+    assert manifest["totals"]["masked_rows"] == 700_620
+    assert manifest["totals"]["visible_rows"] == 142_214
+    assert manifest["train_hash"] == "97ff1912b35871574a01900c24a792a9a418653e87f01dccc1788c6838d94b1f"
+
+    # Also exercise the artifact-format contract directly: this is exactly
+    # the file layout/column order a legacy pre-migration artifact violates.
+    manifest_path = frozen_dir / "manifest.yaml"
+    assignments_path = frozen_dir / "validation_assignments.csv"
+    assert manifest_path.is_file(), f"canonical manifest.yaml missing at {frozen_dir}"
+    assert assignments_path.is_file(), f"validation_assignments.csv missing at {frozen_dir}"
+    header = pd.read_csv(assignments_path, nrows=0).columns.tolist()
+    assert header == ASSIGNMENT_COLUMNS, (
+        f"configured artifact's assignment columns {header} do not match the "
+        f"canonical fold-first order {ASSIGNMENT_COLUMNS}"
+    )

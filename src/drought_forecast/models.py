@@ -394,11 +394,7 @@ def feature_importance(
 ) -> Optional[pd.DataFrame]:
     """Extract comparable absolute feature importance where the model exposes it."""
 
-    model: Any = estimator
-    if isinstance(estimator, FoldPreprocessedRegressor):
-        model = getattr(estimator, "estimator_", estimator.estimator)
-    if isinstance(estimator, Pipeline):
-        model = estimator.named_steps.get("model", estimator.steps[-1][1])
+    model = unwrap_estimator(estimator)
     values: Optional[np.ndarray] = None
     if hasattr(model, "feature_importances_"):
         values = np.asarray(model.feature_importances_, dtype=float)
@@ -410,3 +406,37 @@ def feature_importance(
     total = float(frame["importance"].sum())
     frame["normalized_importance"] = frame["importance"] / total if total > 0 else 0.0
     return frame.sort_values("importance", ascending=False, ignore_index=True)
+
+
+def unwrap_estimator(estimator: BaseEstimator) -> Any:
+    """Return the innermost fitted model for wrapped estimators."""
+
+    model: Any = estimator
+    if isinstance(model, FoldPreprocessedRegressor):
+        model = getattr(model, "estimator_", model.estimator)
+    if isinstance(model, Pipeline):
+        model = model.named_steps.get("model", model.steps[-1][1])
+    return model
+
+
+def best_iteration(estimator: BaseEstimator) -> Optional[int]:
+    """Return the fitted boosting iteration count when a model exposes one."""
+
+    model = unwrap_estimator(estimator)
+    candidates = [
+        getattr(model, "best_iteration_", None),
+        getattr(model, "best_iteration", None),
+    ]
+    booster = getattr(model, "booster_", None)
+    if booster is not None and hasattr(booster, "best_iteration"):
+        candidates.append(getattr(booster, "best_iteration"))
+    for candidate in candidates:
+        if candidate is None:
+            continue
+        try:
+            value = int(candidate)
+        except (TypeError, ValueError):
+            continue
+        if value > 0:
+            return value
+    return None

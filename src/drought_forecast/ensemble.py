@@ -15,6 +15,7 @@ import pandas as pd
 import yaml
 
 from .config import load_yaml, resolve_from
+from .schema import ID_COLUMN, TARGET_COLUMN
 
 
 PathLike = Union[str, Path]
@@ -281,6 +282,28 @@ def build_ensemble(config_path: PathLike) -> EnsembleArtifacts:
     if len(members) < 2:
         raise ValueError("An ensemble requires at least two verified member runs")
 
+    # Every OOF/test artifact this pipeline persists is always keyed by the
+    # canonical ID/Target names (D-013), regardless of any raw source file's
+    # own column names, so a non-canonical join_key/target_column could never
+    # correctly match a real member file. Reject explicitly -- before
+    # touching any member file on disk -- instead of silently using, or
+    # silently overriding, a misconfigured value.
+    id_column = str(ensemble_config.get("join_key", ID_COLUMN))
+    if id_column != ID_COLUMN:
+        raise ValueError(
+            "ensemble.join_key must be the canonical %r; every OOF/test prediction "
+            "artifact this pipeline persists uses that name regardless of raw "
+            "source-file naming, so a different join_key can never match a real "
+            "member file. Got %r." % (ID_COLUMN, id_column)
+        )
+    target_column = str(ensemble_config.get("target_column", TARGET_COLUMN))
+    if target_column != TARGET_COLUMN:
+        raise ValueError(
+            "ensemble.target_column must be the canonical %r for the same reason. "
+            "Got %r." % (TARGET_COLUMN, target_column)
+        )
+    prediction_column = str(ensemble_config.get("prediction_column", "prediction"))
+
     runs_dir = resolve_from(config_file, outputs.get("runs_dir", "../artifacts/runs"))
     ensemble_root = resolve_from(
         config_file, outputs.get("ensemble_dir", "../artifacts/ensembles")
@@ -308,9 +331,6 @@ def build_ensemble(config_path: PathLike) -> EnsembleArtifacts:
                 raise ValueError("Ensemble members have incompatible %s values: %s" % (key, values))
             common_metadata[key] = next(iter(values))
 
-    id_column = str(ensemble_config.get("join_key", "ID"))
-    target_column = str(ensemble_config.get("target_column", "Target"))
-    prediction_column = str(ensemble_config.get("prediction_column", "prediction"))
     oof_aligned = align_prediction_frames(
         oof_frames,
         names=names,

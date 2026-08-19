@@ -1,0 +1,98 @@
+version: 1
+
+experiment:
+  name: 005_ridge_direct_maskaware
+  hypothesis_id: BASE-003
+  hypothesis: >-
+    A regularized linear model predicting Target directly from TWS_t and
+    deterministic calendar/spatial/SPEI features -- with TWS_t simulated
+    missing on the same validation rows the real Test set would hide it --
+    produces a valid, reproducible first submission candidate.
+  acceptance: >-
+    Complete-coverage, finite OOF and Test predictions; masked and visible
+    validation rows reported separately; visible-only persistence reported
+    as the only valid operational baseline (never imputed, never computed
+    over masked rows).
+  seed: 20260813
+  deterministic: true
+  max_runtime_minutes: 30
+
+data_config: data.yaml
+split_config: split_primary.yaml
+
+task:
+  formulation: direct
+  target_column: Target
+  reference_column: TWS_t
+  prediction_horizon_steps: 1
+
+features:
+  numeric_columns: auto
+  exclude: [ID, Target]
+  parse_composite_id: true
+  add_calendar: true
+  add_cyclical_month: true
+  add_spherical_coordinates: true
+  add_spatial_blocks: true
+  # Deliberate simplification for this first candidate (no tuning sweep):
+  # disabling the TWS_t/soil-moisture interaction features keeps TWS_t the
+  # ONLY masking-sensitive column in the feature matrix. build_features
+  # computes every derived column once, globally, before any fold-specific
+  # masking happens -- so leaving this on while masking only the raw TWS_t
+  # column at predict time would let tws_x_soil_moisture keep leaking the
+  # TRUE (unmasked) TWS_t's influence into "masked" validation rows through
+  # a back door.
+  add_soil_tws_interactions: false
+  add_spei_contrasts: true
+  imputation: median
+  scaling: standard
+  fit_preprocessing_within_fold: true
+  # Memory-conscious construction (mission requirement): halves the feature
+  # matrices' footprint for this run. Raw data.train/data.test stay float64
+  # (untouched, shared with every other config); only the derived,
+  # long-lived train_features/test_features matrices are downcast.
+  dtype: float32
+
+validation_masking:
+  # Phase 3 / VAL-001: simulate the real Test set's TWS_t availability on
+  # VALIDATION rows only, using EXCLUSIVELY the frozen split's own
+  # simulated_tws_t_masked column (artifacts/splits/expanding_time_18origins_3fold_v1)
+  # -- never a mask recomputed independently here. Training rows are never
+  # masked -- Train's own TWS_t is always genuinely present. Natural
+  # Test-time TWS_t missingness needs no separate handling: it is already
+  # present in Test.csv and passes through the same fold-fitted median
+  # imputer used for the simulated validation gaps.
+  enabled: true
+  column: TWS_t
+
+model:
+  name: ridge
+  backend: scikit_learn
+  parameters:
+    alpha: 1.0
+    fit_intercept: true
+    solver: auto
+
+evaluation:
+  primary_metric: rmse
+  baseline_run: 000_persistence
+  minimum_relative_improvement: 0.0
+  slices: [fold, month, latitude_band, spatial_block, target_extreme]
+  save_oof_predictions: true
+  save_test_predictions: true
+  # Deferred, not skipped: this sandbox has ~7.8 GB total RAM (well under the
+  # mission's 18 GB Mac target) and no swap, and the primary CV pass alone is
+  # a full 2.15M-row, 3-fold expanding-window fit. A spatial-block stress
+  # pass is effectively a second, independent full CV pass over the same
+  # data; running it in the same process as the primary pass risks the one
+  # authorized run rather than only the diagnostic. Recorded as deferred per
+  # the mission's explicit allowance ("Spatial stress only if it fits
+  # safely; otherwise record it as deferred.") -- see the run report and
+  # DECISIONS.md for the memory reasoning.
+  run_spatial_stress: false
+  spatial_split_config: split_spatial_stress.yaml
+
+outputs:
+  runs_dir: ../artifacts/runs
+  registry: ../experiments/registry.csv
+  overwrite_existing_run: false

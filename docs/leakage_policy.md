@@ -14,6 +14,31 @@ For fold `k`, every learned transform must be a function of training rows in
 fold `k` only. Validation covariates may be transformed by that fitted object,
 but must never influence its parameters.
 
+## Confirmed official semantics (StarterNotebook.ipynb)
+
+`StarterNotebook.ipynb` is one of the five official downloads and is the
+authoritative source for the following facts, confirmed by a real-data audit
+(2026-08-12; see `docs/data_contract.md`'s Notes/Role columns for the
+generated, per-run evidence):
+
+- The target is `TWS` one step ahead of each row's own `TWS_t` (`t+1`),
+  consistent with the frozen objective in `STATE.md`.
+- `TWS_t_masked` is intentional leakage-prevention metadata, not a modelling
+  feature: the notebook explicitly excludes it from the model inputs it
+  builds. It is `True` exactly where `TWS_t` is missing at test time. That
+  exact boolean/missingness match is re-checked on every inspection run
+  (`drought_forecast.data._masking_flag_reports`) rather than assumed once.
+- `TWS_t_masked`, and any future test-only column declared in
+  `configs/data.yaml`'s `schema.expected_test_only_columns`, is excluded from
+  `DatasetSchema.feature_columns` for every frame by
+  `drought_forecast.schema.infer_schema`. Declaring a column there is a
+  human decision recorded in version control, not a silent code guess, and
+  any other undeclared extra-in-test column still blocks the strict loader.
+
+This section documents the *notebook's* stated semantics; it does not by
+itself satisfy `STATE.md`'s human sign-off gate for the real downloaded
+files -- `data/verification.yaml` still governs whether modelling may begin.
+
 ## Allowed by default after schema verification
 
 - The row's coordinates and forecast index/date.
