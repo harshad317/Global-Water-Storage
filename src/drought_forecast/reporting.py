@@ -62,11 +62,23 @@ def render_run_report(
         "Acceptance condition": experiment.get("acceptance", "Not recorded"),
         "Model": model.get("name", model.get("backend", "unknown")),
         "Target formulation": task.get("formulation", "direct"),
+        # BASE-005 reconciliation (Phase 3): sourced from metadata's actual
+        # "inference_mode" key (set to "recursive" only by the recursive
+        # branch of experiment.py; absent -- displayed as "direct" -- for
+        # every non-recursive run). ``task.rollout_mode`` was never a real
+        # config or metadata key produced by this pipeline.
+        "Rollout mode": metadata.get("inference_mode", "direct"),
         "Seed": metadata.get("seed", experiment.get("seed")),
         "Status": metadata.get("status", "completed"),
     }
     score_summary = {
         "Primary OOF RMSE": metrics.get("oof_rmse"),
+        # BASE-005 reconciliation (Phase 3): the producer (experiment.py,
+        # from recursive.py's RecursiveCVResult) writes this metric under
+        # "test_depth_weighted_oof_rmse" -- standardized here to match,
+        # never the other way around (see AGENTS.md / the reconciliation
+        # mission: producer naming is authoritative, reporter conforms).
+        "Depth-weighted OOF RMSE": metrics.get("test_depth_weighted_oof_rmse"),
         "Persistence RMSE on identical rows": metrics.get("persistence_rmse"),
         "Absolute improvement": metrics.get("absolute_improvement_vs_persistence"),
         "Relative improvement": metrics.get("relative_improvement_vs_persistence"),
@@ -77,6 +89,15 @@ def render_run_report(
         "Data hash": metadata.get("data_hash", "unavailable"),
         "Split ID": metadata.get("split_id", "unavailable"),
         "Config SHA-256": metadata.get("config_hash", "unavailable"),
+        # BASE-005 reconciliation (Phase 3): experiment.py embeds the full
+        # provenance MAPPING at metadata["full_fit_provenance"] (never a
+        # "full_fit_provenance_path" string) -- also written standalone as
+        # this run's own full_fit_provenance.json. Show the full-fit model's
+        # path, the single most useful pointer for a reviewer, or "Not
+        # recorded" for a non-recursive run (which never sets this key).
+        "Full-fit provenance": dict(metadata.get("full_fit_provenance") or {}).get(
+            "full_fit_model_path", "Not recorded"
+        ),
         "Started UTC": metadata.get("started_at", "unavailable"),
         "Finished UTC": metadata.get("finished_at", "unavailable"),
     }
@@ -107,6 +128,15 @@ def render_run_report(
         "## Fold results",
         "",
         _frame_table(fold_metrics if fold_metrics is not None else pd.DataFrame()),
+        "",
+        "## Chain-depth diagnostics",
+        "",
+        # BASE-005 reconciliation (Phase 3): the producer's key is
+        # "oof_chain_depth_table" (recursive.py's chain_depth_metrics_table
+        # output, columns chain_depth/n/rmse/bias) -- also persisted
+        # standalone as this run's chain_depth_metrics.csv. Empty for a
+        # non-recursive run, which never sets this key.
+        _frame_table(pd.DataFrame(metrics.get("oof_chain_depth_table", []))),
         "",
         "## Provenance",
         "",

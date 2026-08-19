@@ -1,19 +1,16 @@
 version: 1
 
 split:
-  id: expanding_time_v1
+  id: expanding_time_18origins_3fold_v1
   strategy: expanding_time
-  status: provisional_until_data_contract_verified
-  n_splits: 5
-  time_column: auto
-  id_column: ID
-  group_columns: []
+  status: frozen
+  n_splits: 3
+  time_column: time
+  id_column: sample_id
   gap_steps: 0
-  validation_steps: auto
-  minimum_train_steps: auto
-  sort_ascending: true
-  freeze_assignments: true
-  assignments_path: ../artifacts/splits/expanding_time_v1.csv
+  validation_steps: 18
+  minimum_train_steps: 84
+  frozen_dir: ../artifacts/splits/expanding_time_18origins_3fold_v1
 
 invariants:
   require_unique_ids: true
@@ -27,6 +24,24 @@ selection:
   aggregation: pooled_oof
   compare_on_identical_ids: true
 
-# Human gate: finalize this file only after `docs/data_contract.md` describes
-# whether test dates are later, locations are unseen, or both.
-
+# VAL-001 (2026-08-13): frozen for real against the actual Train.csv via
+#   PYTHONPATH=src python scripts/freeze_split.py freeze \
+#     --train data/raw/Train.csv --split-config configs/split_primary.yaml \
+#     --output artifacts/splits/expanding_time_18origins_3fold_v1 --project-root .
+# Geometry independently confirmed against the real data before freezing:
+# Train has 2,154,021 rows across 138 observed monthly timestamps
+# (2002-05 .. 2015-08); minimum_train_steps=84 plus validation_steps=18 times
+# n_splits=3 exactly partitions all 138 months (84 + 18*3 = 138) with none
+# left over. gap_steps=0 is deliberate, not an oversight: Train's last month
+# (2015-08) is exactly one calendar month before the real Test set's first
+# forecast origin (2015-09) -- a genuine zero-gap boundary in the official
+# data -- and every first-origin Test row's TWS_t is visible (0 of 15,552
+# masked), so a zero-step gap in this frozen split faithfully mirrors the
+# real Train/Test boundary rather than adding an artificial buffer that
+# would not reflect how the real forecast is actually made. See
+# docs/validation_strategy.md and DECISIONS.md D-021. `enforce_frozen_split`
+# (drought_forecast.experiment) requires every official run using this file
+# to independently re-verify the frozen artifact at `frozen_dir` before
+# doing anything else. Do not change this file's split geometry without a
+# new split ID, a re-freeze (scripts/freeze_split.py freeze --force into a
+# NEW output directory), and a dated DECISIONS.md entry (AGENTS.md).
